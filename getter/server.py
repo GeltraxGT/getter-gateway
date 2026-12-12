@@ -123,6 +123,9 @@ class _EntryView:
 
 
 def _entry_view(entry) -> _EntryView | None:
+    # Slice A GetterCache.get returns (entry, freshness); unpack it.
+    if isinstance(entry, tuple) and len(entry) == 2:
+        entry = entry[0]
     if entry is None:
         return None
     if isinstance(entry, dict):
