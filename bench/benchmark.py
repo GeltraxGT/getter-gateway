@@ -60,6 +60,10 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+# Running as `python3 bench/benchmark.py` puts bench/ on sys.path, not the
+# repo root, so `getter.server` would not be found. Add the root explicitly.
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 
 
 def _detect_loopback():
