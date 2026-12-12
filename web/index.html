@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Getter Gateway — dashboard</title>
+<meta name="description" content="Live stats for Getter Gateway: request coalescing, stale-while-revalidate cache, predictive prefetch, adaptive TTL, circuit breaker.">
+<link rel="stylesheet" href="gateway.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to dashboard</a>
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <div>
+      <p class="eyebrow">Getter Gateway</p>
+      <h1>Fetching, coalesced.</h1>
+      <p class="honest">Single-node demo — in-memory cache; demo data simulated where labelled.</p>
+    </div>
+    <div class="mode-box" role="status" aria-live="polite">
+      <span class="mode-label">Data source</span>
+      <span id="mode-badge" class="mode-badge mode-connecting">Connecting…</span>
+      <span id="mode-detail" class="mode-detail">Trying the gateway stats endpoint on this origin.</span>
+    </div>
+  </div>
+</header>
+
+<main id="main" class="layout">
+  <!-- Loading skeleton: rendered in the initial HTML so the page is never
+       blank while JavaScript loads or the first stats fetch is in flight.
+       gateway.js replaces these placeholders with real (or clearly
+       labelled simulated) values. -->
+  <section aria-labelledby="headline-heading" class="panel headline-panel">
+    <h2 id="headline-heading" class="panel-title">Headline</h2>
+    <div class="headline-grid" id="headline-grid">
+      <div class="stat skeleton-stat"><span class="stat-label">Requests</span><span class="stat-value skeleton" aria-hidden="true">&nbsp;</span></div>
+      <div class="stat skeleton-stat"><span class="stat-label">Hit ratio</span><span class="stat-value skeleton" aria-hidden="true">&nbsp;</span></div>
+      <div class="stat skeleton-stat"><span class="stat-label">Upstream fetches</span><span class="stat-value skeleton" aria-hidden="true">&nbsp;</span></div>
+      <div class="stat skeleton-stat"><span class="stat-label">Requests saved</span><span class="stat-value skeleton" aria-hidden="true">&nbsp;</span></div>
+    </div>
+    <p class="panel-note" id="saved-note">Requests saved = cacheable requests answered without an upstream fetch (hits + stale + coalesced).</p>
+  </section>
+
+  <section aria-labelledby="burst-heading" class="panel burst-panel">
+    <h2 id="burst-heading" class="panel-title">Request coalescing, visualised</h2>
+    <p class="panel-note">
+      One hundred identical requests arrive at once. The first fetches upstream;
+      the other ninety-nine wait on the same in-flight fetch and share its response.
+    </p>
+    <div class="burst-stage" id="burst-stage" aria-hidden="true">
+      <div class="burst-clients" id="burst-clients"></div>
+      <div class="burst-arrow" aria-hidden="true">→</div>
+      <div class="burst-gateway">
+        <span class="burst-gateway-label">Gateway</span>
+        <span class="burst-gateway-sub" id="burst-gateway-sub">idle</span>
+      </div>
+      <div class="burst-arrow" aria-hidden="true">→</div>
+      <div class="burst-upstream">
+        <span class="burst-upstream-label">Upstream</span>
+        <span class="burst-upstream-sub" id="burst-upstream-sub">0 fetches</span>
+      </div>
+    </div>
+    <p class="burst-caption" id="burst-caption" role="status" aria-live="polite">
+      Press the button to run the burst.
+    </p>
+    <button type="button" id="burst-button" class="burst-button">
+      Fire 100 identical requests
+    </button>
+    <p class="panel-note" id="burst-mode-note">
+      In demo mode the burst also advances the simulated counters.
+      In live mode it is a visualisation only and sends no traffic.
+    </p>
+  </section>
+
+  <section aria-labelledby="outcomes-heading" class="panel">
+    <h2 id="outcomes-heading" class="panel-title">Outcomes</h2>
+    <div id="outcome-bars" class="outcome-bars">
+      <p class="skeleton-line skeleton" aria-hidden="true">&nbsp;</p>
+      <p class="skeleton-line skeleton" aria-hidden="true">&nbsp;</p>
+      <p class="skeleton-line skeleton" aria-hidden="true">&nbsp;</p>
+      <p class="skeleton-line skeleton" aria-hidden="true">&nbsp;</p>
+    </div>
+    <p class="panel-note">Each bar is labelled with its outcome name and count — colour is never the only signal.</p>
+  </section>
+
+  <section aria-labelledby="cache-heading" class="panel">
+    <h2 id="cache-heading" class="panel-title">Cache &amp; breaker</h2>
+    <dl class="kv" id="cache-kv">
+      <div><dt>Circuit breaker</dt><dd class="skeleton" aria-hidden="true">&nbsp;</dd></div>
+      <div><dt>Cache entries</dt><dd class="skeleton" aria-hidden="true">&nbsp;</dd></div>
+      <div><dt>Cache size</dt><dd class="skeleton" aria-hidden="true">&nbsp;</dd></div>
+      <div><dt>Uptime</dt><dd class="skeleton" aria-hidden="true">&nbsp;</dd></div>
+    </dl>
+  </section>
+
+  <section aria-labelledby="prefetch-heading" class="panel">
+    <h2 id="prefetch-heading" class="panel-title">Prefetch &amp; coherence</h2>
+    <dl class="kv" id="prefetch-kv">
+      <div><dt>Prefetches</dt><dd class="skeleton" aria-hidden="true">&nbsp;</dd></div>
+      <div><dt>Prefetch hits</dt><dd class="skeleton" aria-hidden="true">&nbsp;</dd></div>
+      <div><dt>Invalidations</dt><dd class="skeleton" aria-hidden="true">&nbsp;</dd></div>
+      <div><dt>Upstream errors</dt><dd class="skeleton" aria-hidden="true">&nbsp;</dd></div>
+    </dl>
+    <p class="panel-note">
+      Prefetch is a first-order Markov model over observed paths. Multi-node
+      invalidation (GCP/1.0) is specified in SPEC.md; the shipped reference
+      implementation is in-process only.
+    </p>
+  </section>
+
+  <section aria-labelledby="recent-heading" class="panel recent-panel">
+    <h2 id="recent-heading" class="panel-title">Recent events</h2>
+    <div class="table-wrap">
+      <table class="recent-table">
+        <caption class="visually-hidden">Most recent gateway events: time, path, outcome and latency</caption>
+        <thead>
+          <tr><th scope="col">Time</th><th scope="col">Path</th><th scope="col">Outcome</th><th scope="col" class="num">Latency</th></tr>
+        </thead>
+        <tbody id="recent-body">
+          <tr><td colspan="4" class="skeleton" aria-hidden="true">&nbsp;</td></tr>
+          <tr><td colspan="4" class="skeleton" aria-hidden="true">&nbsp;</td></tr>
+          <tr><td colspan="4" class="skeleton" aria-hidden="true">&nbsp;</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <p>
+    Getter Gateway · Python stdlib asyncio · HTTP/1.1 · no TLS termination · no auth.
+    Live mode polls <code>/__getter/stats</code> on this origin every second.
+    When no gateway answers (for example on GitHub Pages), this page switches to
+    <strong>demo mode</strong> and every number shown is simulated.
+  </p>
+</footer>
+
+<noscript>
+  <p class="noscript-note">This dashboard needs JavaScript to poll the gateway or run the labelled demo simulation. The gateway itself works without it: see <code>/__getter/health</code> and <code>/__getter/stats</code>.</p>
+</noscript>
+
+<script src="gateway.js"></script>
+</body>
+</html>
